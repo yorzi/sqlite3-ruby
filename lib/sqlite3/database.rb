@@ -367,7 +367,7 @@ module SQLite3
     #
     # See also #get_first_value.
     def get_first_row(sql, *bind_vars)
-      execute(sql, *bind_vars).first
+      execute(sql, bind_vars).first
     end
 
     # A convenience method for obtaining the first value of the first row of a

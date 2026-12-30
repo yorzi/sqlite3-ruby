@@ -169,6 +169,12 @@ module SQLite3
       assert_equal [1], @db.get_first_row("SELECT 1")
     end
 
+    def test_get_first_row_with_multiple_bind_vars
+      assert_equal [1, "two"], @db.get_first_row("SELECT ?, ?", 1, "two")
+      assert_equal [1, "two"], @db.get_first_row("SELECT ?, ?", [1, "two"])
+      assert_equal [1, "two"], @db.get_first_row("SELECT :a, :b", a: 1, b: "two")
+    end
+
     def test_encoding
       assert @db.encoding, "database has encoding"
     end
