@@ -802,24 +802,28 @@ database_name(VALUE self, VALUE index)
 
 /* call-seq: stmt.sql
  *
- * Returns the SQL statement used to create this prepared statement
+ * Returns the SQL statement used to create this prepared statement, or +nil+
+ * if SQLite does not provide it.
  */
 static VALUE
 get_sql(VALUE self)
 {
     sqlite3StmtRubyPtr ctx;
+    const char *sql;
     TypedData_Get_Struct(self, sqlite3StmtRuby, &statement_type, ctx);
 
     REQUIRE_LIVE_DB(ctx);
     REQUIRE_OPEN_STMT(ctx);
 
-    return rb_obj_freeze(SQLITE3_UTF8_STR_NEW2(sqlite3_sql(ctx->st)));
+    sql = sqlite3_sql(ctx->st);
+    return sql ? rb_obj_freeze(SQLITE3_UTF8_STR_NEW2(sql)) : Qnil;
 }
 
 /* call-seq: stmt.expanded_sql
  *
  * Returns the SQL statement used to create this prepared statement, but
- * with bind parameters substituted in to the statement.
+ * with bind parameters substituted in to the statement, or +nil+ if SQLite
+ * cannot expand the statement.
  */
 static VALUE
 get_expanded_sql(VALUE self)
@@ -834,6 +838,10 @@ get_expanded_sql(VALUE self)
     REQUIRE_OPEN_STMT(ctx);
 
     expanded_sql = sqlite3_expanded_sql(ctx->st);
+    if (!expanded_sql) {
+        return Qnil;
+    }
+
     rb_expanded_sql = rb_obj_freeze(SQLITE3_UTF8_STR_NEW2(expanded_sql));
     sqlite3_free(expanded_sql);
 

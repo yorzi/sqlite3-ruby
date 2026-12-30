@@ -110,6 +110,18 @@ module SQLite3
       stmt.close
     end
 
+    def test_expanded_sql_returns_nil_when_expansion_exceeds_limit
+      skip("too slow under valgrind") if i_am_running_in_valgrind
+      skip("requires 64-bit platform") if [0].pack("l!").bytesize < 8
+
+      sql = "SELECT " + Array.new(1001, "?1").join(",")
+      stmt = @db.prepare(sql)
+      stmt.bind_param(1, "a" * (1024 * 1024))
+      assert_nil stmt.expanded_sql
+    ensure
+      stmt&.close
+    end
+
     def test_insert_duplicate_records
       @db.execute 'CREATE TABLE "things" ("name" varchar(20) CONSTRAINT "index_things_on_name" UNIQUE)'
       stmt = @db.prepare("INSERT INTO things(name) VALUES(?)")
