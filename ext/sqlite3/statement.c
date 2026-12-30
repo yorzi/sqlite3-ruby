@@ -316,10 +316,25 @@ bind_param(VALUE self, VALUE key, VALUE value)
     switch (TYPE(key)) {
         case T_SYMBOL:
             key = rb_funcall(key, rb_intern("to_s"), 0);
-        case T_STRING:
-            if (RSTRING_PTR(key)[0] != ':') { key = rb_str_plus(rb_str_new2(":"), key); }
-            index = sqlite3_bind_parameter_index(ctx->st, StringValuePtr(key));
+        case T_STRING: {
+            const char *name = StringValuePtr(key);
+            if (RSTRING_LEN(key) > 0 && (name[0] == ':' || name[0] == '@' || name[0] == '$')) {
+                index = sqlite3_bind_parameter_index(ctx->st, name);
+            } else {
+                static const char prefixes[] = { ':', '@', '$' };
+                size_t i;
+
+                index = 0;
+                for (i = 0; i < sizeof(prefixes) && index == 0; i++) {
+                    VALUE prefixed = rb_str_buf_new(RSTRING_LEN(key) + 1);
+                    rb_str_buf_cat(prefixed, &prefixes[i], 1);
+                    rb_str_buf_cat(prefixed, name, RSTRING_LEN(key));
+                    index = sqlite3_bind_parameter_index(ctx->st, RSTRING_PTR(prefixed));
+                    RB_GC_GUARD(prefixed);
+                }
+            }
             break;
+        }
         default:
             index = (int)NUM2INT(key);
     }

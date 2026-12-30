@@ -424,6 +424,30 @@ module SQLite3
       stmt.close
     end
 
+    def test_bind_at_and_dollar_named_params
+      stmt = SQLite3::Statement.new(@db, "select :a, @b, $c")
+      assert_equal ["a", "b", "c"], stmt.named_params
+
+      stmt.bind_param("@b", "at_prefixed")
+      stmt.bind_param("$c", "dollar_prefixed")
+      stmt.bind_param(":a", "colon_prefixed")
+      assert_equal [["colon_prefixed", "at_prefixed", "dollar_prefixed"]], stmt.to_a
+
+      stmt.reset!
+      stmt.bind_param("a", "plain_a")
+      stmt.bind_param("b", "plain_b")
+      stmt.bind_param("c", "plain_c")
+      assert_equal [["plain_a", "plain_b", "plain_c"]], stmt.to_a
+
+      stmt.reset!
+      stmt.bind_param(:a, "sym_a")
+      stmt.bind_param(:b, "sym_b")
+      stmt.bind_param(:c, "sym_c")
+      assert_equal [["sym_a", "sym_b", "sym_c"]], stmt.to_a
+    ensure
+      stmt&.close
+    end
+
     def test_each
       r = nil
       @stmt.each do |row|
