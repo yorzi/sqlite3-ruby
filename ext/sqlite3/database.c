@@ -130,26 +130,29 @@ allocate(VALUE klass)
     return object;
 }
 
-static char *
-utf16_string_value_ptr(VALUE str)
+static VALUE
+utf16_string_value(VALUE str)
 {
     VALUE utf16str, codepoints;
+    const union { uint16_t u16; uint8_t u8[2]; } native = { 1 };
+    int native_enc_idx = rb_enc_find_index(native.u8[0] ? "UTF-16LE" : "UTF-16BE");
 
     StringValue(str);
 
     utf16str = rb_str_dup(str);
     if (!UTF16_LE_P(utf16str) && !UTF16_BE_P(utf16str)) {
         /* an untagged string (the utf16 option) holds native-byte-order UTF-16 */
-        const union { uint16_t u16; uint8_t u8[2]; } native = { 1 };
-        rb_enc_associate_index(utf16str, rb_enc_find_index(native.u8[0] ? "UTF-16LE" : "UTF-16BE"));
+        rb_enc_associate_index(utf16str, native_enc_idx);
+    } else if (rb_enc_get_index(utf16str) != native_enc_idx) {
+        utf16str = rb_str_encode(utf16str, rb_enc_from_encoding(rb_enc_from_index(native_enc_idx)), 0, Qnil);
     }
     codepoints = rb_funcall(utf16str, rb_intern("codepoints"), 0);
     if (RTEST(rb_funcall(codepoints, rb_intern("include?"), 1, INT2FIX(0)))) {
         rb_raise(rb_eArgError, "string contains null char");
     }
 
-    rb_str_buf_cat(str, "\x00\x00", 2L);
-    return RSTRING_PTR(str);
+    rb_str_buf_cat(utf16str, "\x00\x00", 2L);
+    return utf16str;
 }
 
 sqlite3RubyPtr
@@ -1305,7 +1308,9 @@ rb_sqlite3_open16(VALUE self, VALUE file)
     // sqlite3_open16 implicitly uses flags (SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
     // see https://www.sqlite.org/capi3ref.html#sqlite3_open
     // so we do not ever set SQLITE3_RB_DATABASE_READONLY in ctx->flags
-    status = sqlite3_open16(utf16_string_value_ptr(file), &ctx->db);
+    VALUE utf16_file = utf16_string_value(file);
+    status = sqlite3_open16(RSTRING_PTR(utf16_file), &ctx->db);
+    RB_GC_GUARD(utf16_file);
 
     if (status != SQLITE_OK) {
         char *msg = sqlite3_mprintf("%s", sqlite3_errmsg(ctx->db));

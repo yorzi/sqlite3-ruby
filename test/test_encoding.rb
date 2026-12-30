@@ -174,5 +174,38 @@ module SQLite3
       assert_equal @db.encoding, row.first.first.encoding
       assert_equal str.encode("UTF-8"), row.first.first
     end
+
+    def test_open16_does_not_mutate_filename_and_accepts_frozen_string
+      utf16 = ([1].pack("I") == [1].pack("N")) ? "UTF-16BE" : "UTF-16LE"
+      path = ":memory:".encode(utf16)
+      expected = path.dup
+
+      db1 = SQLite3::Database.new(path)
+      assert_equal expected, path
+      db2 = SQLite3::Database.new(path)
+      db3 = SQLite3::Database.new(path.freeze)
+    ensure
+      db1&.close
+      db2&.close
+      db3&.close
+    end
+
+    def test_open16_non_native_utf16_filename
+      non_native = ([1].pack("I") == [1].pack("N")) ? "UTF-16LE" : "UTF-16BE"
+      db = SQLite3::Database.new(":memory:".encode(non_native))
+      assert_equal "", db.filename
+    ensure
+      db&.close
+    end
+
+    def test_open16_respects_strict_option
+      utf16 = ([1].pack("I") == [1].pack("N")) ? "UTF-16BE" : "UTF-16LE"
+      db = SQLite3::Database.new(":memory:".encode(utf16), strict: true)
+      assert_raises(SQLite3::SQLException) do
+        db.execute('SELECT "double_quoted_literal"')
+      end
+    ensure
+      db&.close
+    end
   end
 end

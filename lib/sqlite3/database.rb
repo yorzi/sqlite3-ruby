@@ -165,10 +165,10 @@ module SQLite3
         end
 
         open_v2 file.encode("utf-8"), mode, zvfs
+      end
 
-        if options[:strict]
-          disable_quirk_mode
-        end
+      if options[:strict]
+        disable_quirk_mode
       end
 
       @progress_handler = nil
