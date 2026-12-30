@@ -423,11 +423,18 @@ static VALUE
 set_statement_timeout(VALUE self, VALUE milliseconds)
 {
     sqlite3RubyPtr ctx;
+    int timeout;
     TypedData_Get_Struct(self, sqlite3Ruby, &database_type, ctx);
     REQUIRE_OPEN_DB(ctx);
 
-    ctx->stmt_timeout = NUM2INT(milliseconds);
-    int n = NUM2INT(milliseconds) == 0 ? -1 : 1000;
+    timeout = NUM2INT(milliseconds);
+    if (timeout < 0) {
+        rb_raise(rb_eArgError, "statement_timeout must be non-negative");
+    }
+
+    ctx->stmt_timeout = timeout;
+    timespecclear(&ctx->stmt_deadline);
+    int n = timeout == 0 ? -1 : 1000;
 
     sqlite3_progress_handler(ctx->db, n, rb_sqlite3_statement_timeout, (void *)ctx);
 

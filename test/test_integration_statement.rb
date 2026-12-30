@@ -226,6 +226,12 @@ class IntegrationStatementTestCase < SQLite3::TestCase
     @db.statement_timeout = 0
   end
 
+  def test_negative_statement_timeout_raises_argument_error
+    assert_raises(ArgumentError) do
+      @db.statement_timeout = -500
+    end
+  end
+
   def test_statement_timeout_applies_to_each_execution_of_a_prepared_statement
     @db.statement_timeout = 200
     @db.prepare(<<~SQL) do |stmt|
