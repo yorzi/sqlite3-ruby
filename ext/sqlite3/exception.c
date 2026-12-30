@@ -91,7 +91,8 @@ rb_sqlite3_raise_msg(sqlite3 *db, int status, const char *msg)
         return;
     }
 
-    VALUE exception = rb_exc_new2(klass, msg);
+    const char *errmsg = msg ? msg : (db ? sqlite3_errmsg(db) : "SQLite3 error");
+    VALUE exception = rb_exc_new2(klass, errmsg);
     rb_iv_set(exception, "@code", INT2FIX(status));
     sqlite3_free((void *)msg);
 

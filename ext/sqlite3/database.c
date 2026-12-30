@@ -38,23 +38,30 @@ discard_db(sqlite3RubyPtr ctx)
     const char *db_name;
     int j_db = 0;
     while ((db_name = sqlite3_db_name(ctx->db, j_db)) != NULL) {
+        sfile = NULL;
         status = sqlite3_file_control(ctx->db, db_name, SQLITE_FCNTL_FILE_POINTER, &sfile);
-        if (status == 0 && sfile->pMethods != NULL) {
+        if (status == 0 && sfile != NULL && sfile->pMethods != NULL) {
+            sfile->pMethods->xClose(sfile);
+        }
+        sfile = NULL;
+        status = sqlite3_file_control(ctx->db, db_name, SQLITE_FCNTL_JOURNAL_POINTER, &sfile);
+        if (status == 0 && sfile != NULL && sfile->pMethods != NULL) {
             sfile->pMethods->xClose(sfile);
         }
         j_db++;
     }
 #else
+    sfile = NULL;
     status = sqlite3_file_control(ctx->db, NULL, SQLITE_FCNTL_FILE_POINTER, &sfile);
-    if (status == 0 && sfile->pMethods != NULL) {
+    if (status == 0 && sfile != NULL && sfile->pMethods != NULL) {
+        sfile->pMethods->xClose(sfile);
+    }
+    sfile = NULL;
+    status = sqlite3_file_control(ctx->db, NULL, SQLITE_FCNTL_JOURNAL_POINTER, &sfile);
+    if (status == 0 && sfile != NULL && sfile->pMethods != NULL) {
         sfile->pMethods->xClose(sfile);
     }
 #endif
-
-    status = sqlite3_file_control(ctx->db, NULL, SQLITE_FCNTL_JOURNAL_POINTER, &sfile);
-    if (status == 0 && sfile->pMethods != NULL) {
-        sfile->pMethods->xClose(sfile);
-    }
 
     ctx->db = NULL;
     ctx->flags |= SQLITE3_RB_DATABASE_DISCARDED;
@@ -940,7 +947,7 @@ load_extension_internal(VALUE self, VALUE file)
 {
     sqlite3RubyPtr ctx;
     int status;
-    char *errMsg;
+    char *errMsg = NULL;
 
     TypedData_Get_Struct(self, sqlite3Ruby, &database_type, ctx);
     REQUIRE_OPEN_DB(ctx);
@@ -1081,7 +1088,7 @@ exec_batch(VALUE self, VALUE sql, VALUE results_as_hash)
     rb_sqlite3_callback_frame_t frame;
     int callback_state;
     const char *sql_cstr;
-    char *errMsg;
+    char *errMsg = NULL;
 
     TypedData_Get_Struct(self, sqlite3Ruby, &database_type, ctx);
     REQUIRE_OPEN_DB(ctx);
