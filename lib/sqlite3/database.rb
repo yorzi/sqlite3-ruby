@@ -201,9 +201,9 @@ module SQLite3
     end
 
     # Installs (or removes) a block that will be invoked for every access
-    # to the database. If the block returns 0 (or +nil+), the statement
-    # is allowed to proceed. Returning 1 causes an authorization error to
-    # occur, and returning 2 causes the access to be silently denied.
+    # to the database. If the block returns 0 (or +true+), the statement
+    # is allowed to proceed. Returning 1 (or +false+) causes an authorization error to
+    # occur, and returning 2 (or +nil+) causes the access to be silently denied.
     def authorizer(&block)
       self.authorizer = block
     end
