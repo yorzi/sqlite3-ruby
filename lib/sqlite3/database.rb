@@ -412,7 +412,7 @@ module SQLite3
     #
     #   puts db.get_first_value( "select maim(name) from table" )
     def create_function name, arity, text_rep = Constants::TextRep::UTF8, &block
-      define_function_with_flags(name, text_rep) do |*args|
+      define_function_with_arity(name, arity, text_rep) do |*args|
         fp = FunctionProxy.new
         block.call(fp, *args)
         fp.result

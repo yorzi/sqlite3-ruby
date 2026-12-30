@@ -582,27 +582,20 @@ rb_proc_arity(VALUE self)
 }
 #endif
 
-/* call-seq: define_function_with_flags(name, flags) { |args,...| }
- *
- * Define a function named +name+ with +args+ using TextRep bitflags +flags+.  The arity of the block
- * will be used as the arity for the function defined.
- */
 static VALUE
-define_function_with_flags(VALUE self, VALUE name, VALUE flags)
+define_function_internal(VALUE self, VALUE name, int arity, VALUE flags, VALUE block)
 {
     sqlite3RubyPtr ctx;
-    VALUE block, functions;
+    VALUE functions;
     int status;
 
     TypedData_Get_Struct(self, sqlite3Ruby, &database_type, ctx);
     REQUIRE_OPEN_DB(ctx);
 
-    block = rb_block_proc();
-
     status = sqlite3_create_function(
                  ctx->db,
                  StringValuePtr(name),
-                 rb_proc_arity(block),
+                 arity,
                  NUM2INT(flags),
                  (void *)block,
                  rb_sqlite3_func,
@@ -617,6 +610,31 @@ define_function_with_flags(VALUE self, VALUE name, VALUE flags)
     RB_OBJ_WRITE(self, &ctx->functions, functions);
 
     return self;
+}
+
+static VALUE
+define_function_with_arity(VALUE self, VALUE name, VALUE arity, VALUE flags)
+{
+    VALUE block = rb_block_proc();
+    return define_function_internal(self, name, NUM2INT(arity), flags, block);
+}
+
+/* call-seq: define_function_with_flags(name, flags) { |args,...| }
+ *
+ * Define a function named +name+ with +args+ using TextRep bitflags +flags+.  The arity of the block
+ * will be used as the arity for the function defined.
+ */
+static VALUE
+define_function_with_flags(VALUE self, VALUE name, VALUE flags)
+{
+    VALUE block = rb_block_proc();
+    int arity = rb_proc_arity(block);
+
+    if (arity < 0) {
+        arity = -1;
+    }
+
+    return define_function_internal(self, name, arity, flags, block);
 }
 
 /* call-seq: define_function(name) { |args,...| }
@@ -1337,6 +1355,7 @@ init_sqlite3_database(void)
     rb_define_method(cSqlite3Database, "last_insert_row_id", last_insert_row_id, 0);
     rb_define_method(cSqlite3Database, "define_function", define_function, 1);
     rb_define_method(cSqlite3Database, "define_function_with_flags", define_function_with_flags, 2);
+    rb_define_private_method(cSqlite3Database, "define_function_with_arity", define_function_with_arity, 3);
     /* public "define_aggregator" is now a shim around define_aggregator2
      * implemented in Ruby */
     rb_define_private_method(cSqlite3Database, "define_aggregator2", rb_sqlite3_define_aggregator2, 2);

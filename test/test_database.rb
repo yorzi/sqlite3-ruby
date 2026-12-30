@@ -603,6 +603,20 @@ module SQLite3
       assert_nil(called_with[2])
     end
 
+    def test_define_function_with_required_and_splat_args
+      @db.define_function("join_with") { |sep, *parts| parts.join(sep) }
+      assert_equal "a-b-c", @db.get_first_value("SELECT join_with('-', 'a', 'b', 'c')")
+    end
+
+    def test_create_function_honors_arity
+      @db.create_function("overloaded", 1) { |func, a| func.result = "one:#{a}" }
+      @db.create_function("overloaded", 2) { |func, a, b| func.result = "two:#{a},#{b}" }
+
+      assert_equal "one:x", @db.get_first_value("SELECT overloaded('x')")
+      assert_equal "two:x,y", @db.get_first_value("SELECT overloaded('x', 'y')")
+      assert_raises(SQLite3::SQLException) { @db.get_first_value("SELECT overloaded()") }
+    end
+
     def test_call_func_blob
       called_with = nil
       @db.define_function("hello") do |a, b|
