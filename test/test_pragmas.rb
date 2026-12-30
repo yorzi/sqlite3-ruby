@@ -77,6 +77,15 @@ module SQLite3
       assert_empty(@db.index_list("users') --"))
     end
 
+    def test_table_info_with_special_and_reserved_table_names
+      @db.execute(%(CREATE TABLE "it's" (name TEXT)))
+      @db.execute(%(CREATE TABLE "order" (total INTEGER)))
+
+      assert_equal(["name"], @db.table_info("it's").map { |row| row["name"] })
+      assert_equal(["total"], @db.table_info("order").map { |row| row["name"] })
+      assert_empty(@db.table_info("order') --"))
+    end
+
     def test_get_query_pragma_with_an_array_parameter
       @db.execute("CREATE TABLE users (name TEXT)")
       @db.execute("CREATE INDEX users_name ON users (name)")

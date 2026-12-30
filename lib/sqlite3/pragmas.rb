@@ -582,7 +582,7 @@ module SQLite3
     # Returns information about +table+.  Yields each row of table information
     # if a block is provided.
     def table_info table
-      stmt = prepare "PRAGMA table_info(#{table})"
+      stmt = prepare "PRAGMA table_info('#{SQLite3::Database.quote(table.to_s)}')"
       columns = stmt.columns
 
       needs_tweak_default =
