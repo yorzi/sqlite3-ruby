@@ -137,13 +137,33 @@ rb_sqlite3_status(int argc, VALUE *argv, VALUE klass)
     int op = NUM2INT(opArg);
     bool resetFlag = RTEST(resetFlagArg);
 
+#ifdef HAVE_SQLITE3_STATUS64
+    sqlite3_int64 pCurrent = 0;
+    sqlite3_int64 pHighwater = 0;
+    int status = sqlite3_status64(op, &pCurrent, &pHighwater, resetFlag);
+#else
     int pCurrent = 0;
     int pHighwater = 0;
-    sqlite3_status(op, &pCurrent, &pHighwater, resetFlag);
+    int status = sqlite3_status(op, &pCurrent, &pHighwater, resetFlag);
+#endif
+
+    if (status != SQLITE_OK) {
+#ifdef HAVE_SQLITE3_ERRSTR
+        const char *msg = sqlite3_errstr(status);
+#else
+        const char *msg = "sqlite3_status failed";
+#endif
+        CHECK_MSG(NULL, status, sqlite3_mprintf("%s", msg));
+    }
 
     VALUE hash = rb_hash_new();
-    rb_hash_aset(hash, ID2SYM(rb_intern("current")), INT2FIX(pCurrent));
-    rb_hash_aset(hash, ID2SYM(rb_intern("highwater")), INT2FIX(pHighwater));
+#ifdef HAVE_SQLITE3_STATUS64
+    rb_hash_aset(hash, ID2SYM(rb_intern("current")), LL2NUM(pCurrent));
+    rb_hash_aset(hash, ID2SYM(rb_intern("highwater")), LL2NUM(pHighwater));
+#else
+    rb_hash_aset(hash, ID2SYM(rb_intern("current")), INT2NUM(pCurrent));
+    rb_hash_aset(hash, ID2SYM(rb_intern("highwater")), INT2NUM(pHighwater));
+#endif
 
     return hash;
 }

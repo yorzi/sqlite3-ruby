@@ -60,5 +60,12 @@ module SQLite3
       assert_operator(status.fetch(:current), :>=, 0)
       assert_operator(status.fetch(:highwater), :>=, status.fetch(:current))
     end
+
+    def test_status_invalid_parameter
+      error = assert_raises(SQLite3::MisuseException) do
+        SQLite3.status(99999)
+      end
+      assert_equal(SQLite3::Constants::ErrorCode::MISUSE, error.code)
+    end
   end
 end
