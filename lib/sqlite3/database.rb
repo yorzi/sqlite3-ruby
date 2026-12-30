@@ -555,31 +555,40 @@ module SQLite3
     #   db.create_aggregate_handler( LengthsAggregateHandler )
     #   puts db.get_first_value( "select lengths(name) from A" )
     def create_aggregate_handler(handler)
-      # This is a compatibility shim so the (basically pointless) FunctionProxy
-      # "ctx" object is passed as first argument to both step() and finalize().
-      # Now its up to the library user whether he prefers to store his
-      # temporaries as instance variables or fields in the FunctionProxy.
-      # The library user still must set the result value with
-      # FunctionProxy.result= as there is no backwards compatible way to
-      # change this.
-      proxy = Class.new(handler) do
-        def initialize
-          super
+      define_aggregator2(AggregateHandlerFactory.new(handler), handler.name)
+      self
+    end
+
+    class AggregateHandlerFactory # :nodoc:
+      class Instance # :nodoc:
+        def initialize(handler_instance)
+          @handler_instance = handler_instance
           @fp = FunctionProxy.new
         end
 
         def step(*args)
-          super(@fp, *args)
+          @handler_instance.step(@fp, *args)
         end
 
         def finalize
-          super(@fp)
+          @handler_instance.finalize(@fp)
           @fp.result
         end
       end
-      define_aggregator2(proxy, proxy.name)
-      self
+
+      def initialize(handler)
+        @handler = handler
+      end
+
+      def new
+        Instance.new(@handler.new)
+      end
+
+      def arity
+        @handler.respond_to?(:arity) ? @handler.arity : -1
+      end
     end
+    private_constant :AggregateHandlerFactory
 
     # The "handler" that #define_aggregator hands to define_aggregator2, which
     # only needs something that responds to +new+ (a fresh aggregator for each

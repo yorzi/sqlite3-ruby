@@ -562,4 +562,44 @@ class IntegrationAggregateTestCase < SQLite3::TestCase
     assert_equal 200, seen
     assert_empty bad, "aggregate step received corrupted arguments after GC"
   end
+
+  def test_create_aggregate_handler_with_factory_object_and_class_ivars
+    factory = Object.new
+    factory.define_singleton_method(:name) { "factory_sum" }
+    factory.define_singleton_method(:arity) { 1 }
+    factory.define_singleton_method(:new) do
+      instance = Object.new
+      total = 0
+      instance.define_singleton_method(:step) { |_ctx, v| total += v.to_i }
+      instance.define_singleton_method(:finalize) { |ctx| ctx.result = total }
+      instance
+    end
+
+    @db.create_aggregate_handler(factory)
+    assert_equal 33, @db.get_first_value("select factory_sum(c) from foo")
+
+    ivar_handler = Class.new do
+      @name = "ivar_sum"
+      @arity = 1
+
+      class << self
+        attr_reader :name, :arity
+      end
+
+      def initialize
+        @total = 0
+      end
+
+      def step(_ctx, v)
+        @total += v.to_i
+      end
+
+      def finalize(ctx)
+        ctx.result = @total
+      end
+    end
+
+    @db.create_aggregate_handler(ivar_handler)
+    assert_equal 33, @db.get_first_value("select ivar_sum(c) from foo")
+  end
 end
