@@ -156,6 +156,12 @@ step(VALUE self)
 
     rb_sqlite3_push_callback_frame(&frame);
     value = sqlite3_step(stmt);
+    if (frame.state) {
+        if (ctx->st) {
+            sqlite3_reset(ctx->st);
+        }
+        ctx->done_p = 0;
+    }
     if ((callback_state = rb_sqlite3_pop_callback_frame(&frame))) { rb_jump_tag(callback_state); }
 
     if (value == SQLITE_DONE) {

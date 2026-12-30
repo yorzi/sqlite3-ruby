@@ -445,6 +445,23 @@ module SQLite3
       assert_equal ["foo"], r
     end
 
+    def test_step_resets_statement_when_callback_raises
+      @db.execute("CREATE TABLE step_reset_test (a TEXT)")
+      @db.execute("INSERT INTO step_reset_test VALUES ('b'), ('a')")
+
+      comp = Object.new
+      comp.define_singleton_method(:compare) { |_x, _y| raise "collation boom" }
+      @db.collation("step_reset_boom", comp)
+
+      stmt = @db.prepare("SELECT a FROM step_reset_test ORDER BY a COLLATE step_reset_boom")
+      error = assert_raises(RuntimeError) { stmt.step }
+      assert_equal "collation boom", error.message
+
+      assert_nothing_raised { @db.execute("DROP TABLE step_reset_test") }
+    ensure
+      stmt&.close
+    end
+
     def test_step_with_a_row_of_many_columns
       expected = Array.new(200) { |i| i.even? ? i : "column #{i}" }
       stmt = @db.prepare("SELECT " + expected.map { |v| v.is_a?(String) ? "'#{v}'" : v }.join(", "))
