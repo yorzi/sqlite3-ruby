@@ -350,7 +350,14 @@ module SQLite3
     # with a block, +close+ will be invoked implicitly when the block
     # terminates.
     def query(sql, bind_vars = [])
-      result = prepare(sql).execute(bind_vars)
+      stmt = prepare(sql)
+      begin
+        result = stmt.execute(bind_vars)
+      rescue ::Exception # rubocop:disable Lint/RescueException
+        stmt.close unless stmt.closed?
+        raise
+      end
+
       if block_given?
         begin
           yield result

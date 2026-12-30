@@ -169,6 +169,25 @@ module SQLite3
       assert_equal [1], @db.get_first_row("SELECT 1")
     end
 
+    def test_query_closes_statement_when_execute_raises
+      prepared = []
+      @db.define_singleton_method(:prepare) do |sql, &block|
+        super(sql, &block).tap { |stmt| prepared << stmt unless block }
+      end
+
+      assert_raises(RuntimeError) { @db.query("SELECT ?", [Object.new]) }
+      assert_raises(RuntimeError) { @db.query("SELECT ?", [Object.new]) { |_rs| } }
+
+      @db.execute("CREATE TABLE query_leak_test (id INTEGER UNIQUE)")
+      @db.execute("INSERT INTO query_leak_test VALUES (1)")
+      assert_raises(SQLite3::ConstraintException) do
+        @db.query("INSERT INTO query_leak_test VALUES (?)", [1]) { |_rs| }
+      end
+
+      assert_equal 3, prepared.length
+      prepared.each { |stmt| assert_predicate stmt, :closed? }
+    end
+
     def test_encoding
       assert @db.encoding, "database has encoding"
     end
